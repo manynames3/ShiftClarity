@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import type {Demo} from './demo';
-import {findingKey,safeCell} from './demo';
+import {findingKey,isFictional,safeCell} from './demo';
 import {reasonLabel,stateLabel} from '../presentation';
 
 export type ReportCell=string|number|null;
@@ -10,6 +10,7 @@ export const reportLimit='Potential differences are not recovered revenue, payme
 // Read completed engine results; exporting never recalculates or changes a review.
 export function billingReport(state:Demo,includeNotes=false,generatedAt=new Date().toISOString()){
  const run=state.run;if(!run)throw new Error('No completed run to export.');
+ const fictional=isFictional(run.manifest);
  const findings=run.findings.map(f=>{
   const review=state.reviews[findingKey(f)];
   return {...f,review_state:review?.fingerprint===f.fingerprint?review.state:'needs_review' as const};
@@ -20,13 +21,13 @@ export function billingReport(state:Demo,includeNotes=false,generatedAt=new Date
  const amount=(value:string|null)=>value===null?null:new Decimal(value).toNumber();
  const tables:ReportTable[]=[
   {name:'Overview',headers:['Measure','Value'],rows:[
-   ['Report','Contract-to-invoice review'],['Data boundary',run.manifest.synthetic?'Fictional records only':'User-supplied local preview; not independently verified'],
+   ['Report','Contract-to-invoice review'],['Data boundary',fictional?'Fictional records only':'User-supplied local preview; not independently verified'],
    ['Run reference',run.id],['Report generated (UTC)',generatedAt],['Service from (inclusive)',run.manifest.service_from],['Service to (exclusive)',run.manifest.service_to_exclusive],
    ['Source current through',run.manifest.invoice_source_as_of],['Billing cutoff',run.manifest.billing_cutoff],['Result freshness',state.stale?'STALE - previous completed run retained; rerun validated evidence':'Current completed run'],
    ['Records received',run.coverage.received_records],['Records evaluated',run.coverage.evaluated_records],['Hours received',run.coverage.received_minutes/60],['Hours evaluated',run.coverage.evaluated_minutes/60],
-   ['Expected on evaluated work (USD)',amount(run.totals.expected)],['Net invoiced on evaluated work (USD)',billed],['All posted invoice lines, including unchecked work (USD)',amount(run.totals.invoiced)],
-   ['Potential underbilling before review exclusions (USD)',amount(run.totals.underbilling)],['Potential overbilling before review exclusions (USD)',amount(run.totals.overbilling)],
-   ['Reviewer-confirmed underbilling difference (USD)',confirmed(false)],['Reviewer-confirmed overbilling difference (USD)',confirmed(true)],
+   ['Expected on evaluated work (USD)',evaluated.length?amount(run.totals.expected):'Not estimated'],['Net invoiced on evaluated work (USD)',evaluated.length?billed:'Not estimated'],['All posted invoice lines, including unchecked work (USD)',amount(run.totals.invoiced)],
+   ['Potential underbilling before review exclusions (USD)',evaluated.length?amount(run.totals.underbilling):'Not estimated'],['Potential overbilling before review exclusions (USD)',evaluated.length?amount(run.totals.overbilling):'Not estimated'],
+   ['Reviewer-confirmed underbilling difference (USD)',evaluated.length?confirmed(false):'Not estimated'],['Reviewer-confirmed overbilling difference (USD)',evaluated.length?confirmed(true):'Not estimated'],
    ['Findings',findings.length],...Object.entries(stateLabel).map(([status,label]):ReportCell[]=>[label,findings.filter(f=>f.review_state===status).length]),['Coverage tasks',run.tasks.length],
    ['Reviewer notes included',includeNotes?'Yes - explicitly requested':'No'],['Worker identities','Omitted'],['Method','Expected = exact approved hourly rate x worked minutes / 60; compare signed posted invoice allocations.'],
    ['Coverage declaration',run.manifest.invoice_coverage_complete?'Declared complete; not independently verified':'Incomplete - missing invoices cannot be treated as underbilling'],['Limit',reportLimit],['Calculation engine',run.engine_version]
@@ -41,7 +42,7 @@ export function billingReport(state:Demo,includeNotes=false,generatedAt=new Date
  ];
  if(!run.manifest.synthetic)tables.push({name:'Invoice source lines',headers:['Invoice','Line reference','Facility','Posting status','Document kind','Signed amount USD','Minutes','Hourly rate USD','Billing scope','Source batch'],rows:state.inputs.invoices.map(l=>[l.invoice_id,l.id,l.facility_id,l.state,l.document_kind,amount(l.amount),l.minutes,amount(l.unit_rate),l.billing_basis||'hourly',l.batch_id])});
  if(run.non_hourly_lines?.length)tables.push({name:'Non-hourly invoice lines',headers:['Invoice','Line reference','Facility','Posting status','Signed amount USD','Comparison'],rows:run.non_hourly_lines.map(l=>[l.invoice_id,l.id,l.facility_id,l.state,amount(l.amount),'Outside hourly scope; no difference estimated'])});
- return {runId:run.id,generatedAt,synthetic:run.manifest.synthetic,stale:state.stale,notesIncluded:includeNotes,findingWork:Object.fromEntries(findings.map(f=>[f.id,f.shift_ids])),tables};
+ return {runId:run.id,generatedAt,fictional,synthetic:run.manifest.synthetic,stale:state.stale,notesIncluded:includeNotes,findingWork:Object.fromEntries(findings.map(f=>[f.id,f.shift_ids])),tables};
 }
 export type BillingReport=ReturnType<typeof billingReport>;
 

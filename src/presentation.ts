@@ -32,3 +32,11 @@ export function formatMoney(value:string,signed=false){const negative=value.star
 export const logicalKey=findingKey;
 export const reviewFor=(f:Finding,r:Reviews)=>r[logicalKey(f)]||{state:'needs_review' as const,fingerprint:f.fingerprint,history:[],version:1};
 export const titleFor=(f:Finding,synthetic=true)=>f.reason_code==='APPROVED_WORK_NOT_IN_INVOICE_EXTRACT'?'Approved work not invoiced':f.reason_code==='APPROVED_RATE_MISMATCH'?(synthetic?'Rate change not reflected':'Invoice rate differs from approved terms'):'Invoice amount differs';
+
+// Rates retain the supplied precision. Only calculated money is rounded to cents.
+export function formatRate(rate:string){
+ const [whole,fraction='']=rate.split('.');
+ return formatMoney(whole+'.'+fraction.replace(/0+$/,'').padEnd(2,'0'));
+}
+export const count=(n:number,label:string)=>n+' '+label+(n===1?'':'s');
+export const duration=(minutes:number)=>minutes%60===0?count(minutes/60,'hour'):Math.floor(minutes/60)+'h '+minutes%60+'m';

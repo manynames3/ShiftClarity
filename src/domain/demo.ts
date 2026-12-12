@@ -1,6 +1,9 @@
 import {reconcile,canonical,difference,sum} from './engine';
 import {validateRateApproval} from './rate-approval';
 import type {Inputs,Rule,Run,Reviews,Review,Finding,Event} from './types';
+// The built-in file exercise uses local declarations, while its records remain fictional.
+export const fileExampleId='local-file-example';
+export const isFictional=(manifest:Inputs['manifest'])=>manifest.synthetic||manifest.dataset_id===fileExampleId;
 export const findingKey=(f:Finding)=>`${f.dataset_id}/${f.facility_id}/${f.rule_version_id}/${f.reason_code}/${f.discrepancy_amount.startsWith('-')?'over':'under'}`;
 export interface Demo { inputs:Inputs; run:Run|null; reviews:Reviews; stale:boolean; error:string|null; importState:'validated'|'quarantined'|'failed'; draft:Rule; ruleHistory:Event[]; approvedFutureRules:Rule[]; localTasks:Event[] }
 export function initialDemo(inputs:Inputs,draft:Rule):Demo {return {inputs:structuredClone(inputs),run:reconcile(inputs),reviews:{},stale:false,error:null,importState:'validated',draft:structuredClone(draft),ruleHistory:[],approvedFutureRules:[],localTasks:[]};}
@@ -61,6 +64,6 @@ export function exportReviews(state:Demo):string {
  if(!state.run)throw new Error('No completed run to export.');
  const r=state.run;
  const header=['finding_id','run_id','dataset_id','source_batch_ids','rule_version_id','shift_ids','expected_usd','invoiced_usd','signed_discrepancy_usd','decision','reason','reviewer','coverage_limitations','as_of','engine_version','collectibility'];
- const rows=r.findings.flatMap(f=>{const review=state.reviews[findingKey(f)];if(!review||review.state==='needs_review')return [];const e=review.history.at(-1)!;return [[f.id,r.id,r.manifest.dataset_id,r.batch_ids.join(';'),f.rule_version_id,f.shift_ids.join(';'),f.expected_amount,f.invoiced_amount,`${f.discrepancy_amount.startsWith('-')?'':'+'}${f.discrepancy_amount}`,review.state,e.reason.replace(/[\u0000-\u001f]/g,' '),e.actor,`${r.manifest.synthetic?'Synthetic only':'User-supplied local declarations'}; ${r.coverage.evaluated_records}/${r.coverage.received_records} records checked; ${r.tasks.length} coverage tasks; ${state.stale?'STALE prior run; ':''}no payment evidence`,r.manifest.as_of,r.engine_version,'unknown']];});
+ const rows=r.findings.flatMap(f=>{const review=state.reviews[findingKey(f)];if(!review||review.state==='needs_review')return [];const e=review.history.at(-1)!;return [[f.id,r.id,r.manifest.dataset_id,r.batch_ids.join(';'),f.rule_version_id,f.shift_ids.join(';'),f.expected_amount,f.invoiced_amount,`${f.discrepancy_amount.startsWith('-')?'':'+'}${f.discrepancy_amount}`,review.state,e.reason.replace(/[\u0000-\u001f]/g,' '),e.actor,`${isFictional(r.manifest)?'Synthetic only':'User-supplied local declarations'}; ${r.coverage.evaluated_records}/${r.coverage.received_records} records checked; ${r.tasks.length} coverage tasks; ${state.stale?'STALE prior run; ':''}no payment evidence`,r.manifest.as_of,r.engine_version,'unknown']];});
  return [header,...rows].map(row=>row.map(safeCell).join(',')).join('\r\n')+'\r\n';
 }

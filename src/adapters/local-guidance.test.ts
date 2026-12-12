@@ -15,3 +15,27 @@ describe('guided preparation and messy exports',()=>{
  it('converts reporting timezone in winter and summer without manual arithmetic',()=>{expect(localToUtc('2026-01-12T17:00','America/New_York')).toBe('2026-01-12T22:00:00.000Z');expect(localToUtc('2026-07-12T17:00','America/New_York')).toBe('2026-07-12T21:00:00.000Z');expect(localToUtc('2026-07-12T17:00','Asia/Kolkata')).toBe('2026-07-12T11:30:00.000Z');});
  it('blocks nonexistent or ambiguous daylight-saving times and impossible dates',()=>{for(const value of ['2026-03-08T02:30','2026-11-01T01:30','2026-02-30T12:00'])expect(()=>localToUtc(value,'America/New_York')).toThrow();expect(localToUtc('2026-11-01T06:30','UTC')).toBe('2026-11-01T06:30:00.000Z');});
 });
+
+describe('compatibility before confirmation',()=>{
+ it('explains a missing match once, counts only posted hourly lines and accepts the alternate key',()=>{
+  const s=source('invoices');
+  delete s.config.columns.shift_ids;
+  expect(inspectSource(s)).toMatchObject({blocked:true,status:'Needs clarification'});
+  expect(inspectSource(s).diagnostics.join(' ')).toMatch(/7 posted hourly lines.*Map Work ID.*worker ID, service date, role and hourly component/);
+  const detail=source('invoices','Line ID,Invoice Number,Facility ID,Worker ID,Service Date,Role,Component,Amount,Minutes,Bill Rate,Status,Document Type\nL1,INV-201,FAC-ALPHA,C101,2026-10-05,RN,REG,840,720,70,Posted,Invoice');
+  expect(inspectSource(detail).blocked).toBe(false);
+  expect(buildLocalBundle([source('work'),detail,source('rates')],{...period,invoiceTotal:'840'}).inputs.invoices[0].shift_ids).toEqual(['W1']);
+ });
+ it('finds individual missing links without flagging drafts or fees',()=>{
+  const s=source('invoices');s.table.rows[1].values[3]=';';
+  expect(inspectSource(s).diagnostics[0]).toContain('1 posted hourly line to shifts (rows 3)');
+  s.config.values.state.Posted='draft';expect(inspectSource(s).blocked).toBe(false);
+  const fee=source('invoices','Line ID,Invoice Number,Facility ID,Amount,Status,Document Type,Billing Basis\nF1,INV-201,FAC-ALPHA,25,Posted,Invoice,non_hourly');
+  expect(inspectSource(fee).blocked).toBe(false);
+ });
+ it('rejects missing fields, unknown codes and conflicting units before confirming',()=>{
+  const s=source('work');s.config.unit='hours';expect(inspectSource(s).blocked).toBe(true);
+  s.config.unit='minutes';s.config.values.component.REG='';expect(inspectSource(s).blocked).toBe(true);
+  delete s.config.columns.worker_id;expect(inspectSource(s).missing.length).toBeGreaterThan(0);
+ });
+});

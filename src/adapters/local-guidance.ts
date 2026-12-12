@@ -1,13 +1,28 @@
-import {dateValue,fields,parseCsv,token,type Kind,type LocalSource,type LocalTable} from './local-tables';
+import {mappingRequirements,matchFields,dateValue,fields,parseCsv,token,type Kind,type LocalSource,type LocalTable} from './local-tables';
 
 // Suggestions never confirm mappings, completeness, units or approval authority.
 export function inspectSource(source:LocalSource){
  const {kind,table,config}=source,headers=table.headers.map(token);
- const missing=Object.entries(fields[kind]).filter(([key,[,required]])=>required&&!config.columns[key]&&!config.fixed[key]).map(([, [label]])=>label);
+ const {missing,unitConflict}=mappingRequirements(source);
+ const diagnostics:string[]=[];
+ if(unitConflict)diagnostics.push(unitConflict);
+ if(kind==='invoices'){
+  const unmatched=table.rows.filter(row=>{
+   const raw=(key:string)=>config.fixed[key]??row.values[table.headers.indexOf(config.columns[key])]??'';
+   const meaning=(key:string)=>config.fixed[key]??config.values[key]?.[raw(key)];
+   if(meaning('state')!=='posted'||meaning('billing_basis')==='non_hourly')return false;
+   return !raw('shift_ids').split(';').some(id=>id.trim())&&matchFields.some(key=>!raw(key).trim());
+  });
+  if(unmatched.length){
+   const rows=unmatched.slice(0,6).map(r=>r.number).join(', ')+(unmatched.length>6?'…':'');
+   diagnostics.push(`Cannot link ${unmatched.length} posted hourly ${unmatched.length===1?'line':'lines'} to shifts (rows ${rows}). Map Work ID or provide worker ID, service date, role and hourly component together. If those fields are missing, export invoice line detail with shift references.`);
+  }
+ }
  const unresolved=Object.entries(config.values).flatMap(([field,values])=>Object.entries(values).filter(([,meaning])=>!meaning).map(([value])=>`${fields[kind][field]?.[0]||field}: ${value}`));
  const weekly=kind==='work'&&!config.columns.service_date&&headers.some(h=>['wedate','weekending','weekworked'].includes(h));
  const recipe=headers.includes('billtransactiondate')?'Bullhorn transaction-detail structure':headers.includes('wedate')&&headers.includes('transtype')?'Avionté weekly-report structure':'Generic spreadsheet';
- return {recipe,missing,unresolved,weekly,status:weekly?'Insufficient detail':missing.length||unresolved.length?'Needs clarification':config.confirmed?'Confirmed':'Ready to confirm'};
+ const blocked=!!(weekly||missing.length||unresolved.length||diagnostics.length);
+ return {recipe,missing,unresolved,weekly,diagnostics,blocked,status:weekly?'Insufficient detail':blocked?'Needs clarification':config.confirmed?'Confirmed':'Ready to confirm'};
 }
 export function suggestPeriod(sources:LocalSource[]){
  const dates:string[]=[];

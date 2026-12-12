@@ -16,5 +16,5 @@ it('item 8: owner, priority and age are display-only synthetic workflow metadata
  for(const label of ['Owner','Priority','Age'])expect(within(table).getByRole('columnheader',{name:label})).toBeInTheDocument();
  expect(row()).toHaveTextContent('Jordan Kim');expect(row()).toHaveTextContent('High');expect(row()).toHaveTextContent('2 days');
  const suppliedRun={...run,manifest:{...run.manifest,synthetic:false}};view.rerender(<Workspace run={suppliedRun} reviews={{}}/>);
- expect(row()).toHaveTextContent('Not assigned');expect(row()).toHaveTextContent('Not set');expect(row()).toHaveTextContent('Not available');expect(row()).not.toHaveTextContent('Jordan Kim');
+ for(const label of ['Owner','Priority','Age'])expect(within(table).queryByRole('columnheader',{name:label})).not.toBeInTheDocument();expect(row()).not.toHaveTextContent('Jordan Kim');
 });

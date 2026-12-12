@@ -55,3 +55,13 @@ it('keeps spreadsheet text literal while retaining signed numeric amounts',()=>{
  expect(csv).toContain(',-33.25,');
  expect(reportCsv(billingReport(state))).not.toContain('HYPERLINK');
 });
+
+it('exports unknown amounts when no work could be evaluated and preserves posted source totals',()=>{
+ const inputs=freshInputs();inputs.manifest.invoice_coverage_complete=false;
+ const state=initialDemo(inputs,draftRule),report=billingReport(state);
+ const summary=Object.fromEntries(report.tables[0].rows);
+ expect(summary['Records evaluated']).toBe(0);
+ expect(summary['Potential underbilling before review exclusions (USD)']).toBe('Not estimated');
+ expect(summary['Potential overbilling before review exclusions (USD)']).toBe('Not estimated');
+ expect(summary['All posted invoice lines, including unchecked work (USD)']).toBeGreaterThan(0);
+});

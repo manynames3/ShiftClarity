@@ -246,3 +246,7 @@ body .app .overview-findings :is(.overview-priority,.overview-age){display:flex;
  .comparison strong{grid-column:2;font-size:26px;white-space:nowrap}
  .comparison small{grid-column:1/-1;margin:0}
 }
+
+/* Keep skip navigation out of the visual viewport until keyboard focus. */
+.app-shell>.skip:not(:focus){clip-path:inset(50%);width:1px;height:1px;overflow:hidden;padding:0}
+.app-shell>.skip:focus{background:var(--sc-surface);color:var(--sc-ink)}

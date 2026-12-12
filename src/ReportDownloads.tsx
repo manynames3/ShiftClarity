@@ -23,7 +23,7 @@ export function ReportDownloads({state,secure,onClose}:{state:Demo;secure:boolea
    save(await response.blob(),'ShiftClarity-billing-review.'+format);setNotice('Report downloaded.');
   }catch(e){setError((e as Error).message);}finally{setBusy('');}
  }
- return <Dialog title="Download billing review" secure={secure} localData={!state.inputs.manifest.synthetic} onClose={onClose} className="report-dialog">
+ return <Dialog title="Download billing review" secure={secure} localData={!report.fictional} onClose={onClose} className="report-dialog">
   <button className="report-close" aria-label="Close report" onClick={onClose}><span aria-hidden="true">×</span></button>
   <div className="report-controls">
    <p>All findings, current decisions and coverage gaps. Search and facility filters do not limit the report. Worker identities are omitted.</p>
@@ -41,21 +41,21 @@ function ReportTable({headers,rows}:{headers:string[];rows:ReportCell[][]}){
 }
 
 function PrintableReport({report}:{report:BillingReport}){
- const find=(name:string)=>report.tables.find(t=>t.name===name)!,summary=Object.fromEntries(find('Overview').rows),money=(value:ReportCell)=>formatMoney(Number(value).toFixed(2));
+ const find=(name:string)=>report.tables.find(t=>t.name===name)!,summary=Object.fromEntries(find('Overview').rows),money=(value:ReportCell)=>value===null||value==='Not estimated'?'Not estimated':formatMoney(Number(value).toFixed(2));
  return <article className="billing-print-report" aria-label="Billing report preview">
-  <header><img src="/brand/shiftclarity-report-logo.png" width="180" alt="ShiftClarity"/><span>{report.synthetic?'Fictional evaluation':'User-supplied local preview'}</span></header>
+  <header><img src="/brand/shiftclarity-report-logo.png" width="180" alt="ShiftClarity"/><span>{report.fictional?'Fictional evaluation':'User-supplied local preview'}</span></header>
   <h1>Billing review</h1><p>Service period: {summary['Service from (inclusive)']} to {summary['Service to (exclusive)']} (end exclusive)<br/>{report.runId} · USD · Prepared {report.generatedAt}</p>
   {report.stale&&<p className="report-stale">STALE RESULTS: Previous completed run retained. Rerun validated evidence before making a decision.</p>}
   <dl className="report-metrics"><div><dt>Potential underbilling</dt><dd>{money(summary['Potential underbilling before review exclusions (USD)'])}</dd></div><div><dt>Potential overbilling</dt><dd>{money(summary['Potential overbilling before review exclusions (USD)'])}</dd></div><div><dt>Work evaluated</dt><dd>{summary['Records evaluated']} / {summary['Records received']}</dd></div></dl>
   <p className="report-limit">{reportLimit}</p>
-  <h2>What this review establishes</h2><p>{summary['Findings']} findings. {summary['Confirmed discrepancy']} confirmed; {summary['Not a discrepancy']} dismissed; {summary['Evidence requested']} awaiting evidence; {summary['Needs review']} need review. All states are included; potential totals are before review exclusions.</p>
+  <h2>What this review establishes</h2><p>{summary['Findings']} {summary['Findings']===1?'finding':'findings'}. {summary['Confirmed discrepancy']} confirmed; {summary['Not a discrepancy']} dismissed; {summary['Evidence requested']} awaiting evidence; {summary['Needs review']} need review. All states are included; potential totals are before review exclusions.</p>
   <ReportTable headers={['Evaluated-work comparison','Amount USD']} rows={[
    ['Expected under approved terms',money(summary['Expected on evaluated work (USD)'])],['Signed invoice allocations on evaluated work',money(summary['Net invoiced on evaluated work (USD)'])],
    ['Reviewer-confirmed underbilling difference',money(summary['Reviewer-confirmed underbilling difference (USD)'])],['Reviewer-confirmed overbilling difference',money(summary['Reviewer-confirmed overbilling difference (USD)'])]
   ]}/><p>Reviewer confirmation records a review. It does not adjust an invoice or establish collected funds.</p>
   <h2>Findings and calculations</h2>
   {find('Findings').rows.length?find('Findings').rows.map(row=><section className="report-finding" key={String(row[0])}><h3>{row[0]} · {row[1]} · {row[2]}</h3><p>{row[3]} · Rate version {row[5]}</p><ReportTable headers={['Expected','Net invoiced','Signed difference']} rows={[[money(row[6]),money(row[7]),money(row[8])]]}/><ReportTable headers={['Work','Service date','Minutes','Hours*','Expected','Invoiced','Difference']} rows={find('Work calculations').rows.filter(r=>report.findingWork[String(row[0])].includes(String(r[0]))).map(r=>[r[0],r[2],r[5],Number(r[6]).toFixed(2),money(r[11]),money(r[12]),money(r[13])])}/></section>):<p>No calculated findings. Review the coverage gaps before interpreting this as agreement.</p>}
-  <p className="report-limit">Expected = exact approved hourly rate x minutes / 60, less signed posted invoice allocations. *Hours display two decimals; calculations use whole minutes. Collectibility is not established.</p>
+  <p className="report-limit">Expected = approved hourly rate × minutes / 60. Difference = expected less signed posted allocations. *Hours display two decimals; calculations use whole minutes. Collectibility is not established.</p>
   <h2>Coverage and evidence limits</h2><p>{summary['Hours received']} hours received; {summary['Hours evaluated']} hours evaluated. Invoice coverage: {summary['Coverage declaration']}. Source as of {summary['Source current through']}; billing cutoff {summary['Billing cutoff']}.</p>
   <ReportTable headers={['Work reference','Coverage gap','Estimate']} rows={find('Coverage gaps').rows.map(r=>[r[1],r[3],r[4]])}/>
   <h2>Invoice allocations</h2><ReportTable headers={find('Invoice allocations').headers} rows={find('Invoice allocations').rows.map(r=>[...r.slice(0,3),money(r[3]),r[4]])}/>

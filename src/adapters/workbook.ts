@@ -78,7 +78,7 @@ export async function parseWorkbook(buffer:ArrayBuffer):Promise<LocalWorkbook>{
  })};
 }
 export function reportWorkbook(report:BillingReport):ArrayBuffer{
- const book=XLSX.utils.book_new();book.Props={Title:'ShiftClarity billing review',Author:'ShiftClarity',Subject:report.synthetic?'Fictional evaluation':'User-supplied local evaluation'};
+ const book=XLSX.utils.book_new();book.Props={Title:'ShiftClarity billing review',Author:'ShiftClarity',Subject:report.fictional?'Fictional evaluation':'User-supplied local evaluation'};
  for(const table of report.tables){const sheet=XLSX.utils.aoa_to_sheet([table.headers,...table.rows]);if(sheet['!ref'])sheet['!autofilter']={ref:sheet['!ref']};sheet['!cols']=table.headers.map((h,i)=>({wch:i===0?32:/reference|source|reason|basis|limit/i.test(h)?45:24}));
   for(const [address,cell] of Object.entries(sheet)){if(address.startsWith('!'))continue;if(cell.t==='s'){delete cell.f;delete cell.l;}if(cell.t==='n'&&/USD|amount|difference/i.test(table.headers[XLSX.utils.decode_cell(address).c]))cell.z=/rate/i.test(table.headers[XLSX.utils.decode_cell(address).c])?'#,##0.0000':'#,##0.00;[Red](#,##0.00)';}
   XLSX.utils.book_append_sheet(book,sheet,table.name.slice(0,31));

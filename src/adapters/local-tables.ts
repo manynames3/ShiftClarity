@@ -64,6 +64,15 @@ export function refreshValues(table:LocalTable,config:Mapping):Mapping{
  const values:Mapping['values']={};for(const field of ['role',...Object.keys(valueChoices)]){const header=config.columns[field];if(!header)continue;const distinct=[...new Set(table.rows.map(r=>r.values[table.headers.indexOf(header)]).filter(Boolean))].sort();if(distinct.length>100)throw Error('Use up to 100 distinct values per mapped role, status or component.');values[field]=Object.create(null);for(const source of distinct)values[field][source]=config.values[field]?.[source]??(field==='role'?source:Object.entries(valueChoices[field]).find(([key,aliases])=>[key,...aliases].map(token).includes(token(source)))?.[0]||'');}
  return {...config,values,confirmed:false};
 }
+// Use the same conditional requirements in the file preview and final import.
+export function mappingRequirements({kind,table,config:c}: LocalSource) {
+ const feeOnly=kind==='invoices'&&table.rows.every(row=>(c.fixed.billing_basis||c.values.billing_basis?.[row.values[table.headers.indexOf(c.columns.billing_basis)]])==='non_hourly');
+ const hint=/minute|mins$/.test(token(c.columns.hours||''))?'minutes':/hour|hrs$/.test(token(c.columns.hours||''))?'hours':'';
+ const unitConflict=!feeOnly&&hint&&hint!==c.unit?`The selected time column is labeled in ${hint}. Select ${hint} to prevent a second conversion.`:'';
+ const missing=Object.entries(fields[kind]).filter(([k,[,required]])=>required&&!(feeOnly&&['hours','unit_rate'].includes(k))&&!c.columns[k]&&!c.fixed[k]).map(([, [label]])=>label);
+ return {missing,unitConflict};
+}
+export const matchFields=['worker_id','service_date','role','component'] as const;
 export interface RowIssue {file:string;row:number;field:string;message:string}
 export class LocalImportError extends Error {constructor(public issues:RowIssue[]){super(`${issues.length} correction(s) required. ${issues[0].file}, row ${issues[0].row}, ${issues[0].field}: ${issues[0].message}`);}}
 export function buildLocalBundle(sources:LocalSource[],period:LocalPeriod):{inputs:Inputs;warnings:string[]}{
@@ -79,13 +88,10 @@ export function buildLocalBundle(sources:LocalSource[],period:LocalPeriod):{inpu
  const work:Work[]=[],invoices:Invoice[]=[],rules:Rule[]=[],batches:Batch[]=[],excerpts:Inputs['excerpts']=[],issues:RowIssue[]=[],warnings:string[]=[];
  const invoiceMatches=new Map<Invoice,Record<string,string>>();let duplicates=0;
  sources.forEach((source,sourceIndex)=>{
-  const {kind,table,config:c}=source;if(table.skipped_rows)warnings.push(`${table.name}: ${table.skipped_rows} nonblank row(s) above the selected header were excluded. Verify they are report titles/notes, not service or billing records.`);const batch=`LOCAL-BATCH-${sourceIndex+1}`,records:(Work|Invoice|Rule)[]=[];
+  const {kind,table,config:c}=source;if(table.skipped_rows)warnings.push(`${table.name}: ${table.skipped_rows} nonblank ${table.skipped_rows===1?'row above the selected header was':'rows above the selected header were'} excluded. Verify they are report titles/notes, not service or billing records.`);const batch=`LOCAL-BATCH-${sourceIndex+1}`,records:(Work|Invoice|Rule)[]=[];
   if(!c.confirmed)throw Error(`${table.name}: confirm columns, values and conventions first.`);
-  const hint=/minute|mins$/.test(token(c.columns.hours||''))?'minutes':/hour|hrs$/.test(token(c.columns.hours||''))?'hours':'';
-  const allNonHourlyHint=kind==='invoices'&&table.rows.every(row=>(c.fixed.billing_basis||c.values.billing_basis?.[row.values[table.headers.indexOf(c.columns.billing_basis)]])==='non_hourly');
-  if(!allNonHourlyHint&&hint&&hint!==c.unit)throw Error(`${table.name}: selected time column is labeled in ${hint}; confirm ${hint} to prevent a second conversion.`);
-  const allNonHourly=kind==='invoices'&&table.rows.every(row=>(c.fixed.billing_basis||c.values.billing_basis?.[row.values[table.headers.indexOf(c.columns.billing_basis)]])==='non_hourly');
-  const missing=Object.entries(fields[kind]).filter(([k,[,required]])=>required&&!(allNonHourly&&['hours','unit_rate'].includes(k))&&!c.columns[k]&&!c.fixed[k]).map(([, [label]])=>label);
+  const {missing,unitConflict}=mappingRequirements(source);
+  if(unitConflict)throw Error(table.name+': '+unitConflict);
   if(missing.length)throw Error(`${table.name}: map ${missing.join(', ')}. Weekly totals, assignment start dates and payment dates cannot replace dated service records.`);
   for(const row of table.rows){let field='';try{
    const get=(key:string,fallback?:string)=>{field=key;const value=c.fixed[key]??row.values[table.headers.indexOf(c.columns[key])];if(value===undefined||value===''){if(fallback!==undefined)return fallback;throw Error('Required value is missing.');}return value;};
@@ -117,7 +123,7 @@ export function buildLocalBundle(sources:LocalSource[],period:LocalPeriod):{inpu
     const refs=get('shift_ids','').split(';').map(v=>v.trim()).filter(Boolean).map(id);
     if(basis==='non_hourly'&&refs.length)throw Error('An outside-hourly-scope line cannot allocate to work references. Confirm its classification.');
     const line:Invoice={id:joined,invoice_id:invoiceId,facility_id:ref('facility_id'),state:mapped('state'),document_kind:kindValue,amount:amount.toFixed(2),currency:get('currency','USD').toUpperCase(),minutes:basis==='hourly'?minutes(kindValue==='credit'):0,unit_rate:basis==='hourly'?number('unit_rate').toFixed(4):'0.0000',shift_ids:refs,chain_id:get('chain_id','')?ref('chain_id'):null,batch_id:batch,...(basis==='non_hourly'?{billing_basis:'non_hourly' as const}:{})};
-    if(basis==='hourly'&&!refs.length&&line.state==='posted')invoiceMatches.set(line,Object.fromEntries(['worker_id','service_date','role','component'].map(key=>[key,key==='service_date'?day(key):key==='role'||key==='component'?mapped(key):ref(key)])));
+    if(basis==='hourly'&&!refs.length&&line.state==='posted')invoiceMatches.set(line,Object.fromEntries(matchFields.map(key=>[key,key==='service_date'?day(key):key==='role'||key==='component'?mapped(key):ref(key)])));
     records.push(line);
    }
    const record=records.at(-1)!;if('currency' in record&&record.currency!=='USD')throw Error('Only USD is supported.');
@@ -135,12 +141,12 @@ export function buildLocalBundle(sources:LocalSource[],period:LocalPeriod):{inpu
  if(period.workHours!==''&&!decimalValue(period.workHours,'dot',4).eq(hours))throw Error('Independent work-hour total does not match parsed work. Check filters, units and duplicate exports.');
  if(period.invoiceTotal!==''&&!decimalValue(period.invoiceTotal,'dot',2,true).eq(total))throw Error('Independent signed posted-invoice total does not match parsed lines, including non-hourly charges.');
  if(!invoices.length)batches.push({id:'LOCAL-EMPTY-INVOICE',source:'invoice export · explicitly declared empty',records:0,state:'validated',source_as_of:period.asOf,service_from:from,service_to_exclusive:end,declared_complete:period.invoiceComplete,signed_control_total:'0.00'});
- if(duplicates)warnings.push(`${duplicates} identical repeated record(s) within a file were included once. Check source totals.`);
+ if(duplicates)warnings.push(`${duplicates} identical repeated ${duplicates===1?'record was':'records were'} counted once within a file. Check source totals.`);
  if(work.some(w=>w.worked_minutes>1440))warnings.push('Some work rows exceed 24 hours. Verify units and record granularity. Weekly summaries must not stand in for dated shifts.');
  if(work.some(w=>w.approval_observed_at&&!w.approved_at))warnings.push('Approved status was explicitly observed; the original approval-event date is unknown.');
- const fees=invoices.filter(l=>l.billing_basis==='non_hourly');if(fees.length)warnings.push(`${fees.length} explicitly classified non-hourly line(s) are retained in invoice totals, outside hourly comparison. No difference is estimated for them.`);
+ const fees=invoices.filter(l=>l.billing_basis==='non_hourly');if(fees.length)warnings.push(`${fees.length} explicitly classified non-hourly ${fees.length===1?'line is':'lines are'} retained in invoice totals, outside hourly comparison. No difference is estimated for them.`);
  if(!period.workComplete||!period.invoiceComplete)warnings.push('Coverage is incomplete. The engine will leave affected work without a financial estimate.');
- const unresolved=invoices.filter(l=>l.state==='posted'&&l.billing_basis!=='non_hourly'&&(!l.shift_ids.length||l.shift_ids.some(ref=>!work.some(w=>w.id===ref))));if(unresolved.length)warnings.push(`${unresolved.length} posted hourly line(s) lack unique work references. Affected facilities remain evidence gaps until the references or matching fields are corrected.`);
+ const unresolved=invoices.filter(l=>l.state==='posted'&&l.billing_basis!=='non_hourly'&&(!l.shift_ids.length||l.shift_ids.some(ref=>!work.some(w=>w.id===ref))));if(unresolved.length)warnings.push(`${unresolved.length} posted hourly ${unresolved.length===1?'line lacks':'lines lack'} unique work references. Affected facilities remain evidence gaps until the references or matching fields are corrected.`);
  const inputs:Inputs={work,invoices,rules,batches,excerpts,manifest:{dataset_id:'LOCAL-'+from+'-'+last,synthetic:false,version:'local-tables-v1',run_id:'RUN-LOCAL-'+from+'-'+last,as_of:period.asOf,timezone:'UTC',currency:'USD',service_from:from,service_to_exclusive:end,billing_cutoff:period.cutoff,invoice_source_as_of:period.asOf,invoice_coverage_complete:period.invoiceComplete,workspace_label:'Your records · Local evaluation',note:'Supplied exports and approval declarations. Authority, completeness and payment are not independently verified. No upload.'}};
  return {inputs:parseCustom(JSON.stringify(inputs),{bytes:8*1024*1024,rows:2500}),warnings};
 }
