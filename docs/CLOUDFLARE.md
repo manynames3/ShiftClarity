@@ -2,7 +2,9 @@
 
 The full synthetic pilot uses **https://shiftclarity.pages.dev/**. Root serves the approved public landing page directly from Pages static assets. `/pilot/` opens the assigned-account workspace; `/demo/` is the memory-only standalone demonstration. AWS Lambda/API Gateway, Cognito, private S3 and Neon remain the backend.
 
-The [advanced-mode Worker](../infra/cloudflare/_worker.js) serves `/` and `/landing/` from its `ASSETS` binding, and forwards the remaining paths to one fixed AWS origin. It preserves secure cookies and browser Origin/CSRF checks. It never follows a redirect with the private edge credential. Preview hosts fail closed. The backend requires the configured gateway host and edge credential before normal user authorization. `/health` exposes availability only.
+The [advanced-mode Worker](../infra/cloudflare/_worker.js) serves `/`, `/landing/`, the public fictional kit at `/examples/agency-evaluation/` and `/brand/` from its `ASSETS` binding, and forwards the remaining paths to one fixed AWS origin. It preserves secure cookies and browser Origin/CSRF checks. It never follows a redirect with the private edge credential. Preview hosts fail closed. The backend requires the configured gateway host and edge credential before normal user authorization. `/health` exposes availability only.
+
+The December 12, 2026 deployment `b7f76d1a` passed the [public and signed-in release checks](VERIFICATION.md).
 
 ## Deploy
 

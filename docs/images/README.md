@@ -1,8 +1,21 @@
 # Product screenshots
 
-## Recurring spreadsheet workflow · October 24, 2026
+## December 12, 2026 · Live product
 
-Actual hosted Chrome captures with fictional files and real private Cognito reviewer/approver accounts. The approved bright visual system remains shared with the original demo. No sign-in secrets or customer records appear in these images.
+Captured from [ShiftClarity](https://shiftclarity.pages.dev/) with fictional records. The public file review and private pilot use different examples.
+
+| Public review | What to look for |
+|---|---|
+| [Desktop landing page](agency-landing-desktop.png) · [Phone](agency-landing-mobile.png) | Entry points for the demo, file review and walkthrough |
+| [Select files](agency-files.png) · [Map columns on a phone](guided-import-mobile.png) | Excel selection and field confirmation |
+| [Summary](agency-summary.png) · [Full review](agency-local-review.png) · [Phone](agency-review-mobile.png) | Six of eight shifts evaluated, $460 potential underbilling and $24 potential overbilling |
+| [Evidence](agency-evidence.png) | Eight approved hours at $48 with no corresponding posted charge |
+
+[PDF review](../examples/agency-local-billing-review.pdf) · [Excel workbook](../examples/agency-local-billing-review.xlsx) · [Expected results](../../public/examples/agency-evaluation/EXPECTED_RESULTS.md)
+
+### Invite-only pilot
+
+The private review uses a separate fictional $200 rate difference. Captures show the signed-in workflow with synthetic accounts.
 
 | File | View/state |
 |---|---|
@@ -11,13 +24,18 @@ Actual hosted Chrome captures with fictional files and real private Cognito revi
 | [mvp-workspace.png](mvp-workspace.png) | Nineteen accepted source records; 6/8 work evaluated; $200 derived potential difference; persisted confirmation, report controls and period/team navigation |
 | [mvp-import-mobile.png](mvp-import-mobile.png) | Import workflow at 390px |
 | [workflow-followup-mobile.png](workflow-followup-mobile.png) | Resolved case, actual correction reference, verification-run link and complete retained event history, 390px |
+
+### Earlier report examples
+
+| File | View |
+|---|---|
 | [mvp-report.png](mvp-report.png) | Page one of the actual three-page compact PDF |
 | [realistic-billing-review.png](realistic-billing-review.png) | Page one of the varied seven-page fictional PDF |
 
 These images were inspected. Reports come from actual server review state. See the [compact PDF](../examples/fictional-billing-review.pdf), [nine-sheet Excel](../examples/fictional-billing-review.xlsx), and [varied PDF](../examples/realistic-billing-review.pdf). Worker identity fields and reviewer notes are omitted by default. Earlier images below remain historical.
 
 
-## Current approved overview · October 16, 2026
+## Previous overview · October 16, 2026
 
 These are unmodified 1505×1045 browser captures of the production frontend build running locally with the standalone synthetic fixture. They show the approved open overview and shared horizontal navigation. They do not depict an authenticated or persisted pilot session. The signed-in pilot shares these components and styles.
 

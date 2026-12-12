@@ -57,3 +57,13 @@ Use dates found in mapped work records to propose the period, then confirm actua
 For agencies without a rate-register export, the local approved-terms form supports separate hourly components, effective versions, amendment links and source authorization dates. It feeds the same mapping/validation/calculation path. Manually entered terms have no original-file hash; declarations remain unauthenticated. Rates cannot be derived from the invoice being checked.
 
 The readiness checklist explains missing source/period/approval preparation before running. Error messages focus the correction panel and link back to mappings and scope; row-level correction downloads remain available. [Unassisted evaluation tasks](UNASSISTED_EVALUATION.md) separate automated correctness from actual customer usability and define proposed 15-minute first/five-minute repeat targets without claiming achieved results.
+
+## First review in the December 12 release
+
+The local path has four steps. **Files** stages exports or the separate built-in exercise. **Columns** checks one source at a time and flags missing matching fields before final validation. **Period** records timezone, cutoffs, declarations and independent approvals. **Review** compares counts and totals before the user opens findings. Changing a source or declaration invalidates the previous preview.
+
+Posted hourly lines need a work reference or detailed matching fields within the facility. An exact match must still be established during validation. A weekly summary alone cannot do that. A genuinely empty invoice ledger requires the reviewer to confirm completeness and supply an independent zero total. Explicitly non-hourly fees remain visible in the source total. If no shifts can be evaluated, the comparison has no estimate.
+
+Use **Start with my files** to exit the exercise and clear sample declarations. The walkthrough request opens an addressed email draft. It asks for system names and availability only. No file or result is attached.
+
+In the invite-only pilot, reimporting identical files after the original files expire starts a fresh review. Earlier decisions stay with the period in which they were made.

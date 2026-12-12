@@ -1,5 +1,46 @@
 # Synthetic release verification
 
+## December 12, 2026 · Live synthetic release
+
+[Application revision 804f4fb](https://github.com/manynames3/ShiftClarity/commit/804f4fb) · [Live site](https://shiftclarity.pages.dev/) · Pages `b7f76d1a` · Lambda web and worker image digest beginning `sha256:8fc58c473d2c`.
+
+The first live pass exposed two problems. Reusing identical files could select an expired accepted import. Also, the public example files sometimes failed to load through the backend. The fix preserves active retries, starts a fresh review after expiry and serves the public examples and brand directly from Pages. The keyboard test now waits for search to appear. The results below are from the corrected release.
+
+| Check | Observed result |
+|---|---|
+| Regressions | 127 backend tests and five Pages routing checks passed. The backend suite covers repeated imports after expiry, deleted originals, interrupted retries and duplicate submissions. |
+| Deployed artifacts | 55 public files and three entry pages matched the build byte for byte. Both Lambda functions reported successful updates with the expected image. A follow-up infrastructure plan showed no changes. |
+| Public browser tests | 82 passed without retries. Ten landing checks in Chrome and WebKit, 64 Chrome workflow checks and eight desktop and touch layouts. Covered accessibility, keyboard navigation, local file handling, mapping, evidence, downloads and report totals. |
+| Public agency kit | Six of eight shifts evaluated, 54 of 69 hours, $460 potential underbilling, $24 potential overbilling. Verified the [six-page PDF](examples/agency-local-billing-review.pdf) and [ten-sheet workbook](examples/agency-local-billing-review.xlsx). |
+| Signed-in pilot | Passed the two-period Cognito MFA journey with fictional records. Verified Excel ingestion, original file retrieval, the $200 example, review persistence after reload, five-page PDF and nine-sheet Excel downloads, saved mapping reuse for CSV, a new code, correction verification and retained history. |
+| Access boundaries | Three anonymous API requests returned 401 with no-store. A signed-in unassigned account was denied. Approver-only access could not create imports or retrieve work originals. A request without the required CSRF check was rejected. |
+
+These tests wrote fictional review history to the synthetic pilot. All browser runs used macOS. WebKit touch profiles simulate phone and tablet screens. Windows, physical iOS devices, real agency accuracy and independent first-use completion remain unverified. Customer cloud processing remains disabled.
+
+[Live screenshot index](images/README.md)
+
+## December 12, 2026 · Browser release candidate
+
+**Scope** — Local release builds on macOS with fictional data. No hosted release, migration, sign-in change or customer-data approval is implied.
+
+| Check | Result |
+|---|---|
+| Clean install and web build | Node 22.23.1, locked dependencies, TypeScript and production builds passed. The 46 web files from a separate clean install matched the tested build byte for byte. The package includes those files and 13 Pages assets, with checksums. |
+| Logic and component regressions | 155 passed across 18 suites on the clean copy. Test workers on the external drive hit startup timeouts. Two full runs passed from the clean installation on local storage. Source files and locked build inputs were compared to the checkout. |
+| Desktop Chrome | 66 passed against the production build, including keyboard, accessibility, light/dark, import corrections, saved mappings, declarations, evidence and report checks. |
+| Local application server | 18 adoption checks passed through the existing local FastAPI server after extending its startup allowance. These repeat browser scenarios under the server's response headers. They do not exercise hosted sign-in. |
+| Excel round trip | Eight projects passed across two Chromium desktop sizes, desktop WebKit, 320-pixel WebKit and simulated iPhone 13 and iPad WebKit in portrait and landscape. Tested three worksheet selections, mappings, timezone, authorization, preview, workspace, evidence, overflow and visible dropdown heights. Read the downloaded workbook back and checked both totals and the data label. |
+| Landing page | Five checks each passed in Chrome and WebKit. Includes 320, 390, 768, 1024 and 1440 pixel widths, keyboard interaction, disabled JavaScript, accessibility scans and the addressed email draft. No email sent. |
+| Fixture, routing and engine | 20 fixture checks, schema synchronization and four proxy tests passed. The rebuilt server engine evaluated 12 of 14 fictional shifts with two findings totaling $1,760 in RUN-001. |
+
+The [local workbook exercise](../public/examples/agency-evaluation/EXPECTED_RESULTS.md) produced **$460 potential underbilling**, **$24 potential overbilling** and **six of eight shifts evaluated**. Two gaps stay unpriced. This exercise is separate from the original RUN-001 demonstration.
+
+[Desktop findings](images/agency-local-review.png) · [Phone findings](images/agency-review-mobile.png) · [Phone mapping](images/guided-import-mobile.png)
+
+**Device and release limits** — These are browser tests on macOS. Physical iPhone/iPad Safari, native Files and print/share sheets, Windows and installed Edge were not exercised. The device suite adds Edge on a Windows host. Independent agency-file accuracy, unaided completion and customer-data hosting remain unverified under SC-30 and SC-31.
+
+**Packaging** — The local AMD64 Lambda image passed the emulator checks with a longer startup window. Assembly used the verified web build and rebuilt server engine with the pinned runtime stages after the full Docker build stalled. The recorded image ID matches the exported manifest (`5f19340d591d`). Checks covered the synthetic health response, interface, signed-out denials, host validation, frame policy, restricted Neon connection, RUN-001, read-only root and UID 10001. The shell wrapper failed after the verifier emitted its result because it assigned a reserved variable. The JSON result matched the written verification artifact, and temporary configuration removal was confirmed. No hosted upgrade or live claims.
+
 ## October 24, 2026 · Varied fictional billing output
 
 The [richer PDF/Excel example and source kit](../public/examples/realistic-billing/README.md) were generated through the real local FastAPI import, mapping, separate-account rate approval, durable reconciliation, review-decision and report-download endpoints. Only the disposable local test database was used; no live workspace was overwritten. The original compact quickstart remains intact. No report formatting or calculation shortcut was introduced.

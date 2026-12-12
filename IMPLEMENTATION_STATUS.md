@@ -1,5 +1,17 @@
 # ShiftClarity implementation status
 
+## December 12, 2026 · Live synthetic release
+
+Published the four-step file review and refreshed the public examples. Live testing exposed an expired-import retry problem and intermittent public example downloads. Fresh imports now bypass expired or deleted originals, while active retries preserve the existing import. Pages serves public sample files and brand assets directly.
+
+The corrected application at `804f4fb` passed 82 public browser checks, the signed-in two-period review and the unassigned-account denial check. All 127 backend tests and five routing tests passed. See [release evidence and limits](docs/VERIFICATION.md) and [live screenshots](docs/images/README.md). SC-30 and SC-31 remain open. The hosted pilot is still restricted to fictional records.
+
+## December 12, 2026 · Local browser release candidate
+
+AD-01 through AD-06 and SC-04, SC-20 through SC-23. Split local review into Files, Columns, Period and Review. Added earlier invoice-link diagnostics, guarded empty statements, separated example records from user files through export, and preserved unknown amounts and hourly rate precision. Simplified the workspace and added an addressed walkthrough draft. Updated the adoption guide, README, desktop and mobile captures.
+
+The clean build and all 155 unit/component checks passed. Chrome passed 66 journeys, the local API passed 18 repeat checks, and eight desktop/touch projects verified actual downloaded Excel totals. Chrome and WebKit passed ten landing checks together. See [verification and limits](docs/VERIFICATION.md). The local AMD64 Lambda image passed the emulator checks with a longer startup window. Assembly used the verified web build and rebuilt server engine with the pinned runtime stages after the full Docker build stalled. No publication or deployment for this checkpoint. SC-30 and SC-31 remain open.
+
 ## Guided file-first release · October 31, 2026
 
 Deployed the user-requested preparation improvements: files first, CSV header and period suggestions, source/field previews and compatibility diagnostics, direct approved-rate entry, reporting timezones with DST guards, optional totals and actionable readiness/correction guidance. Added messy-export regressions and an honest unassisted customer-evaluation protocol. Build and 150 unit/component checks passed; a 60-test browser pass was followed by 14 final real-header and 14 hosted adoption journeys. Both functions are Active/Successful on verified digest `130fbdfd4348a4e90`; Terraform has no drift and live shells/scripts/styles match the build. README/About, actual mobile preview, ADR 0012 and C4 notes are current. See [verification](docs/VERIFICATION.md). No real agency usability/accuracy result, vendor certification or new customer-cloud approval is claimed.
