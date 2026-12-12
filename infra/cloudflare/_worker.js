@@ -5,7 +5,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.origin !== PUBLIC_ORIGIN) return new Response('Use the production ShiftClarity address.', {status: 403});
-    if (url.pathname === '/' || url.pathname.startsWith('/landing/')) {
+    if (url.pathname === '/' || url.pathname.startsWith('/landing/') ||
+        url.pathname.startsWith('/examples/agency-evaluation/') || url.pathname.startsWith('/brand/')) {
       if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed.', {status: 405, headers: {Allow: 'GET, HEAD'}});
       const response = await env.ASSETS.fetch(request);
       const headers = new Headers(response.headers);

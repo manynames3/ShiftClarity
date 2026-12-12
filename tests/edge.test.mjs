@@ -32,7 +32,7 @@ test('preview domains and missing pilot credentials fail closed',async()=>{
 });
 
 test('public landing assets use Pages without contacting AWS or attaching credentials',async()=>{
-  for (const path of ['/', '/landing/styles.css', '/landing/assets/finding-evidence.png']) {
+  for (const path of ['/', '/landing/styles.css', '/landing/assets/finding-evidence.png', '/examples/agency-evaluation/work.csv', '/examples/agency-evaluation/rates.xlsx', '/brand/favicon.svg']) {
     const request=new Request('https://shiftclarity.pages.dev'+path);
     const result=await worker.fetch(request,{ASSETS:{fetch:async(received)=>{
       assert.equal(received,request);
@@ -53,4 +53,13 @@ test('landing denies preview hosts and mutations; missing assets retain their 40
   assert.equal((await worker.fetch(new Request('https://shiftclarity.pages.dev/',{method:'POST'}),{})).status,405);
   const response=await worker.fetch(request('https://shiftclarity.pages.dev/landing/missing.js'),{ASSETS:{fetch:async()=>new Response('Not found',{status:404})}});
   assert.equal(response.status,404);
+});
+
+test('the public kit route never handles pilot, API or other source paths',async()=>{
+  for (const path of ['/api/v1/workspace','/pilot/','/examples/agency-evaluation-other/work.csv','/examples/agency-evaluation/../../api/v1/imports']) {
+    const response=await worker.fetch(new Request('https://shiftclarity.pages.dev'+path),{});
+    assert.equal(response.status,503);
+  }
+  const upload=new Request('https://shiftclarity.pages.dev/examples/agency-evaluation/work.csv',{method:'POST'});
+  assert.equal((await worker.fetch(upload,{})).status,405);
 });

@@ -217,3 +217,31 @@ def test_retention_failure_keeps_a_retryable_tombstone(environment,clients):
         assert row['status']=='deleted' and (Path(environment.storage_dir)/row['object_key']).exists()
     assert expire_sources(environment,TEST_ADMIN)>=1
     assert not (Path(environment.storage_dir)/row['object_key']).exists()
+
+
+def test_reupload_after_retention_uses_fresh_snapshot_without_reviving_old_sources(environment,clients):
+    from backend.jobs import work_once
+    client=clients()
+    session=prepare(client)
+    approve(clients('DEMO-APPROVER'),session)
+    original=accept(client,session).json()['id']
+    for cycle in range(2):
+        with psycopg.connect(TEST_ADMIN) as db:
+            db.execute("UPDATE imports SET expires_at=now()-interval '1 second' WHERE id=%s",(original,))
+        if cycle:expire_sources(environment,TEST_ADMIN)
+        assert accept(client,session).status_code==409
+        fresh=prepare(client)
+        receipt=accept(client,fresh)
+        assert receipt.status_code==200,receipt.text
+        current=receipt.json()['id']
+        assert current!=original
+        assert accept(client,fresh).json()['id']==current
+        assert accept(client,prepare(client)).json()['id']==current
+        assert client.get('/api/v1/imports/'+original+'/source').status_code==404
+        client.headers['Idempotency-Key']=secrets.token_hex(16)
+        assert client.post('/api/v1/runs',json={'import_id':original}).status_code==404
+        assert client.post('/api/v1/runs',json={'import_id':current}).status_code==200
+        assert work_once(environment)
+        assert client.get('/api/v1/workspace').json()['state']['run']['totals']['underbilling']=='200.00'
+        original=current
+        session=fresh

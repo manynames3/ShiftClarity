@@ -349,7 +349,10 @@ def mount_workbench(app,settings,storage,wake):
                 row=session_row(db,session_id,member)
                 row=db.execute('SELECT * FROM table_sessions WHERE id=%s FOR UPDATE',(session_id,)).fetchone()
                 if row['creator']!=member['actor']:raise HTTPException(403,'Only the creator can accept this source selection.')
-                if row['status']=='accepted':return {'id':row['import_id'],'status':'validated','reused':True}
+                if row['status']=='accepted':
+                    if not db.execute("SELECT 1 FROM imports WHERE id=%s AND status='validated' AND expires_at>now()",(row['import_id'],)).fetchone():
+                        raise HTTPException(409,'This accepted import has expired. Start a new review and upload the original files again.')
+                    return {'id':row['import_id'],'status':'validated','reused':True}
                 if body.expected_version!=row['version'] or row['status']!='approved':raise HTTPException(409,'Validate the current mappings and obtain approval for new rates first.')
                 data=copy.deepcopy(row['data'])
                 if data.get('warnings') and not body.acknowledge_warnings:raise HTTPException(422,'Acknowledge the visible coverage and duplicate warnings before accepting.')
@@ -358,13 +361,25 @@ def mount_workbench(app,settings,storage,wake):
                 needed={r['source_excerpt_id'] for r in normalized['rules']}
                 normalized['excerpts']=[r['content'] for r in db.execute('SELECT content FROM documents').fetchall() if r['content']['id'] in needed]
                 payload=json.dumps(normalized,separators=(',',':')).encode()
+                # Keep retries identical within a retention window. New uploads must
+                # never resolve to expired or deleted immutable snapshots. The worker
+                # replaces the preview run ID when publishing a job.
+                key='table-'+digest(payload)[:48]
+                prior=db.execute("""SELECT id FROM imports
+                    WHERE (request_key=%s OR starts_with(request_key,%s))
+                      AND (status='deleted' OR (status='validated' AND expires_at<=now()))
+                    ORDER BY created_at DESC LIMIT 1""",(key,key+'-')).fetchone()
+                if prior:
+                    normalized['manifest']['run_id']='RUN-TABLE-'+prior['id']
+                    payload=json.dumps(normalized,separators=(',',':')).encode()
+                    key+='-'+digest(payload)[:20]
                 if len(payload)>2*1024*1024:raise HTTPException(413,'Normalized data exceeds the 2 MiB review limit. Split the period or facility.')
                 checked=compute('validate',text=payload.decode())
                 projected=compute('publish',state=head(db)['state'],inputs=checked,timestamp=datetime.now(timezone.utc).isoformat())
                 if len(json.dumps(projected).encode())>4*1024*1024:raise HTTPException(413,'Review results exceed the safe response limit. Split this export into a shorter period.')
                 # Stable canonical content includes facility/period/confirmed mapping results. A
                 # retry after interruption reuses the accepted import rather than appending rows.
-                imported=receive(settings,storage,member,payload,'table-'+digest(payload)[:48],invalidate_on_failure=False)
+                imported=receive(settings,storage,member,payload,key,invalidate_on_failure=False)
                 if imported['status']!='validated':raise HTTPException(422,imported.get('help') or 'This source selection is no longer usable. Check its version and retention status, then validate again.')
                 for source in sources:
                     target=source['object_key'].replace('/quarantine/','/accepted/')
